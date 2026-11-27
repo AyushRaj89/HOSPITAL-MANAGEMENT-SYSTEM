@@ -1,72 +1,87 @@
-const Patient = require('../models/Patient');
+const Patient = require("../models/Patient");
 
-const createPatient = async(req, res) => {
-    try{
-        const patient = await Patient.create(req.body);
+const createPatient = async (req, res) => {
+  try {
+    const patient = await Patient.create(req.body);
 
-        res.status(201).json(patient);
-    } catch(error) {
-        res.status(500).json({
-            message: error.message
-        });
+    res.status(201).json(patient);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
+
+const getPatients = async (req, res) => {
+  try {
+    const patient = await Patient.find();
+
+    res.status(200).json(patient);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
+
+const getPatient = async (req, res) => {
+  try {
+    const patient = await Patient.findById(req.params.id);
+
+    if (!patient) {
+      return res.status(404).json({
+        message: "Patient not found",
+      });
     }
-}
 
-const getPatients = async(req, res) => {
-    try{
-        const patient = await Patient.find();
+    res.json(patient);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
 
-        res.status(200).json(patient);
-    } catch(error) {
-        res.status(500).json({
-            message: error.message
-        });
+const updatePatient = async (req, res) => {
+  try {
+    const patient = await Patient.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
+
+    if (!patient) {
+      return res.status(404).json({
+        message: "Patient not found",
+      });
     }
-}
 
-const getPatient = async(req, res) => {
-    try{
-        const patient = await Patient.findById(req.params.id);
+    res.json(patient);
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
 
-        if(!patient) {
-            return res.status(404).json({
-            message: "Patient not found"
-            })
-        }
+const deletePatient = async (req, res) => {
+  try {
+    const patient = await Patient.findByIdAndDelete(req.params.id);
 
-        res.json(patient);
-    } catch(error) {
-        res.status(500).json({
-            message: message.error
-        });
+    if (!patient) {
+      return res.status(404).json({
+        message: "Patient not found",
+      });
     }
-}
 
-const updatePatient = async(req, res) => {
-    try{
-        const patient = await Patient.findByIdAndUpdate(req.params.id, req.body, {new : true});
-
-        res.json(patient);
-    } catch(error) {
-        res.status(500).json({
-            message: error.message
-        });
-    }
-}
-
-const deletePatient = async(req, res) => {
-    try{
-        const patient = await Patient.findByIdAndDelete(req.params.id);
-
-        res.json({
-            message: "Patient deleted",
-        })
-    } catch(error) {
-        res.status(500).json({
-            message: error.message
-        });
-    }
-}
+    res.json({
+      message: "Patient deleted",
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: error.message,
+    });
+  }
+};
 
 module.exports = {
   createPatient,

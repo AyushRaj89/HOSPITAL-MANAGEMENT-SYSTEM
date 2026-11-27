@@ -1,6 +1,8 @@
 import React, { useState, useMemo } from 'react';
+import { useAuth } from '../context/AuthContext';
 
 export default function BedList({ beds, onAddBedClick, onViewDetails, onEdit, onDelete }) {
+  const { isAdmin } = useAuth();
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [typeFilter, setTypeFilter] = useState('All');
@@ -113,15 +115,17 @@ export default function BedList({ beds, onAddBedClick, onViewDetails, onEdit, on
             </button>
           </div>
           
-          <button
-            onClick={onAddBedClick}
-            className="flex flex-grow sm:flex-grow-0 items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-teal-700 transition-all cursor-pointer"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="h-4.5 w-4.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            Add New Bed
-          </button>
+          {isAdmin && (
+            <button
+              onClick={onAddBedClick}
+              className="flex flex-grow sm:flex-grow-0 items-center justify-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md hover:bg-teal-700 transition-all cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2.5" stroke="currentColor" className="h-4.5 w-4.5">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              Add New Bed
+            </button>
+          )}
         </div>
       </div>
 
@@ -148,12 +152,12 @@ export default function BedList({ beds, onAddBedClick, onViewDetails, onEdit, on
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 px-3 text-sm outline-none focus:border-teal-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950/50 dark:text-white"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 px-3 text-sm text-slate-900 outline-none focus:border-teal-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950/50 dark:text-white"
           >
-            <option value="All">All Statuses</option>
-            <option value="Available">Available</option>
-            <option value="Occupied">Occupied</option>
-            <option value="Maintenance">Maintenance</option>
+            <option value="All" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">All Statuses</option>
+            <option value="Available" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Available</option>
+            <option value="Occupied" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Occupied</option>
+            <option value="Maintenance" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Maintenance</option>
           </select>
         </div>
 
@@ -162,13 +166,13 @@ export default function BedList({ beds, onAddBedClick, onViewDetails, onEdit, on
           <select
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value)}
-            className="w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 px-3 text-sm outline-none focus:border-teal-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950/50 dark:text-white"
+            className="w-full rounded-lg border border-slate-200 bg-slate-50/50 py-2 px-3 text-sm text-slate-900 outline-none focus:border-teal-500 focus:bg-white dark:border-slate-800 dark:bg-slate-950/50 dark:text-white"
           >
-            <option value="All">All Bed Types</option>
-            <option value="General">General</option>
-            <option value="ICU">ICU</option>
-            <option value="Deluxe">Deluxe</option>
-            <option value="Emergency">Emergency</option>
+            <option value="All" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">All Bed Types</option>
+            <option value="General" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">General</option>
+            <option value="ICU" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">ICU</option>
+            <option value="Deluxe" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Deluxe</option>
+            <option value="Emergency" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Emergency</option>
           </select>
         </div>
       </div>
@@ -285,25 +289,29 @@ export default function BedList({ beds, onAddBedClick, onViewDetails, onEdit, on
                               <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                             </svg>
                           </button>
-                          <button
-                            onClick={() => onEdit(bed)}
-                            title="Edit Bed specs"
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-600 dark:hover:bg-slate-800 dark:hover:text-teal-400 cursor-pointer"
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4.5 w-4.5">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.83 18.29a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
-                            </svg>
-                          </button>
-                          <button
-                            onClick={() => onDelete(bed._id)}
-                            disabled={bed.status === 'Occupied'}
-                            title={bed.status === 'Occupied' ? 'Cannot delete occupied bed' : 'Remove Bed'}
-                            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-800 dark:hover:text-rose-400 cursor-pointer disabled:opacity-40 disabled:hover:text-slate-400 disabled:cursor-not-allowed"
-                          >
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4.5 w-4.5">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-                            </svg>
-                          </button>
+                          {isAdmin && (
+                            <>
+                              <button
+                                onClick={() => onEdit(bed)}
+                                title="Edit Bed specs"
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-teal-600 dark:hover:bg-slate-800 dark:hover:text-teal-400 cursor-pointer"
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4.5 w-4.5">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.83 18.29a4.5 4.5 0 0 1-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 0 1 1.13-1.897l8.932-8.931Zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0 1 15.75 21H5.25A2.25 2.25 0 0 1 3 18.75V8.25A2.25 2.25 0 0 1 5.25 6H10" />
+                                </svg>
+                              </button>
+                              <button
+                                onClick={() => onDelete(bed._id)}
+                                disabled={bed.status === 'Occupied'}
+                                title={bed.status === 'Occupied' ? 'Cannot delete occupied bed' : 'Remove Bed'}
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600 dark:hover:bg-slate-800 dark:hover:text-rose-400 cursor-pointer disabled:opacity-40 disabled:hover:text-slate-400 disabled:cursor-not-allowed"
+                              >
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4.5 w-4.5">
+                                  <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                                </svg>
+                              </button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>

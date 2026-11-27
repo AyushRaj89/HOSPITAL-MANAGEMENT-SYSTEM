@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
+import { useAuth } from './context/AuthContext';
+import LoginView from './components/LoginView';
+import UserManagementModal from './components/UserManagementModal';
 import Navbar from './components/Navbar';
 import StatsDashboard from './components/StatsDashboard';
 import PatientList from './components/PatientList';
 import PatientForm from './components/PatientForm';
 import PatientDetailModal from './components/PatientDetailModal';
 
-// New Imports
+// Doctor & Bed Imports
 import DoctorList from './components/DoctorList';
 import DoctorForm from './components/DoctorForm';
 import DoctorDetailModal from './components/DoctorDetailModal';
@@ -13,13 +16,27 @@ import BedList from './components/BedList';
 import BedForm from './components/BedForm';
 import BedDetailModal from './components/BedDetailModal';
 
+// Appointment Imports
+import AppointmentList from './components/AppointmentList';
+import AppointmentForm from './components/AppointmentForm';
+import AppointmentDetailModal from './components/AppointmentDetailModal';
+
+// Patient History Imports
+import PatientHistoryList from './components/PatientHistoryList';
+import PatientHistoryForm from './components/PatientHistoryForm';
+import PatientHistoryDetailModal from './components/PatientHistoryDetailModal';
+
 function App() {
+  const { currentUser, token, loading: authLoading, logout, authFetch } = useAuth();
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [isUserManagementOpen, setIsUserManagementOpen] = useState(false);
   
   // Data lists state
   const [patients, setPatients] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [beds, setBeds] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+  const [patientHistories, setPatientHistories] = useState([]);
   
   // Patient Modals state
   const [isPatientFormOpen, setIsPatientFormOpen] = useState(false);
@@ -38,9 +55,24 @@ function App() {
   const [editingBed, setEditingBed] = useState(null);
   const [selectedBed, setSelectedBed] = useState(null);
   const [isBedDetailOpen, setIsBedDetailOpen] = useState(false);
+
+  // Appointment Modals state
+  const [isAppointmentFormOpen, setIsAppointmentFormOpen] = useState(false);
+  const [editingAppointment, setEditingAppointment] = useState(null);
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
+  const [isAppointmentDetailOpen, setIsAppointmentDetailOpen] = useState(false);
+  const [prefillPatientId, setPrefillPatientId] = useState(null);
+  const [prefillDoctorId, setPrefillDoctorId] = useState(null);
+
+  // Patient History Modals state
+  const [isPatientHistoryFormOpen, setIsPatientHistoryFormOpen] = useState(false);
+  const [editingPatientHistory, setEditingPatientHistory] = useState(null);
+  const [selectedPatientHistory, setSelectedPatientHistory] = useState(null);
+  const [isPatientHistoryDetailOpen, setIsPatientHistoryDetailOpen] = useState(false);
+  const [prefillHistoryPatientId, setPrefillHistoryPatientId] = useState(null);
+  const [selectedHistoryPatientFilter, setSelectedHistoryPatientFilter] = useState(null);
   
   // General status state
-  const [isBackendConnected, setIsBackendConnected] = useState(true);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState(null);
 
@@ -61,21 +93,19 @@ function App() {
   // ----------------------------------------------------
   const fetchPatients = async () => {
     try {
-      const res = await fetch('/api/patients');
+      const res = await authFetch('/api/patients');
       if (!res.ok) throw new Error('Failed to retrieve patient registry');
       const data = await res.json();
       setPatients(data);
-      setIsBackendConnected(true);
     } catch (err) {
       console.error(err);
-      setIsBackendConnected(false);
-      showNotification('Could not connect to server. Running offline mode.', 'error');
+      showNotification(err.message || 'Could not retrieve patient registry.', 'error');
     }
   };
 
   const fetchDoctors = async () => {
     try {
-      const res = await fetch('/api/doctors');
+      const res = await authFetch('/api/doctors');
       if (!res.ok) throw new Error('Failed to retrieve doctor roster');
       const data = await res.json();
       setDoctors(data);
@@ -86,7 +116,7 @@ function App() {
 
   const fetchBeds = async () => {
     try {
-      const res = await fetch('/api/beds');
+      const res = await authFetch('/api/beds');
       if (!res.ok) throw new Error('Failed to retrieve bed status');
       const data = await res.json();
       setBeds(data);
@@ -95,15 +125,47 @@ function App() {
     }
   };
 
+  const fetchAppointments = async () => {
+    try {
+      const res = await authFetch('/api/appointments');
+      if (!res.ok) throw new Error('Failed to retrieve appointments');
+      const data = await res.json();
+      setAppointments(data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const fetchPatientHistories = async () => {
+    try {
+      const res = await authFetch('/api/patient-histories');
+      if (!res.ok) throw new Error('Failed to retrieve patient medical histories');
+      const data = await res.json();
+      setPatientHistories(data);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const fetchAllData = async () => {
     setLoading(true);
-    await Promise.all([fetchPatients(), fetchDoctors(), fetchBeds()]);
+    await Promise.all([
+      fetchPatients(),
+      fetchDoctors(),
+      fetchBeds(),
+      fetchAppointments(),
+      fetchPatientHistories(),
+    ]);
     setLoading(false);
   };
 
   useEffect(() => {
-    fetchAllData();
-  }, []);
+    if (currentUser && token) {
+      fetchAllData();
+    } else {
+      setLoading(false);
+    }
+  }, [currentUser?._id, token]);
 
   // ----------------------------------------------------
   // PATIENT CRUD OPERATORS
@@ -114,7 +176,7 @@ function App() {
     const method = isEditing ? 'PUT' : 'POST';
 
     try {
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
@@ -137,8 +199,9 @@ function App() {
         setPatients(prev => [savedPatient, ...prev]);
         showNotification(`Successfully registered patient ${savedPatient.name}`);
       }
-      // Re-fetch beds in case a patient change propagates to beds
+      // Re-fetch beds & appointments in case patient details propagate
       fetchBeds();
+      fetchAppointments();
     } catch (err) {
       console.error(err);
       throw err;
@@ -150,7 +213,7 @@ function App() {
     if (!confirmed) return;
 
     try {
-      const res = await fetch(`/api/patients/${id}`, {
+      const res = await authFetch(`/api/patients/${id}`, {
         method: 'DELETE',
       });
 
@@ -160,8 +223,10 @@ function App() {
       showNotification('Patient record deleted successfully', 'warning');
       setIsPatientDetailOpen(false);
       setSelectedPatient(null);
-      // Refresh beds since this patient might have occupied a bed
+      // Refresh beds & appointments since this patient might be associated
       fetchBeds();
+      fetchAppointments();
+      fetchPatientHistories();
     } catch (err) {
       console.error(err);
       showNotification('Error deleting patient record. Try again.', 'error');
@@ -177,7 +242,7 @@ function App() {
     const method = isEditing ? 'PUT' : 'POST';
 
     try {
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
@@ -201,6 +266,7 @@ function App() {
         showNotification(`Successfully registered Dr. ${savedDoctor.name}`);
       }
       fetchBeds();
+      fetchAppointments();
     } catch (err) {
       console.error(err);
       throw err;
@@ -212,7 +278,7 @@ function App() {
     if (!confirmed) return;
 
     try {
-      const res = await fetch(`/api/doctors/${id}`, {
+      const res = await authFetch(`/api/doctors/${id}`, {
         method: 'DELETE',
       });
 
@@ -223,6 +289,7 @@ function App() {
       setIsDoctorDetailOpen(false);
       setSelectedDoctor(null);
       fetchBeds();
+      fetchAppointments();
     } catch (err) {
       console.error(err);
       showNotification('Error removing doctor profile.', 'error');
@@ -231,7 +298,7 @@ function App() {
 
   const handleUpdateDoctorAvailability = async (id, availability) => {
     try {
-      const res = await fetch(`/api/doctors/availability/${id}`, {
+      const res = await authFetch(`/api/doctors/availability/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ availability }),
@@ -260,7 +327,7 @@ function App() {
     const method = isEditing ? 'PUT' : 'POST';
 
     try {
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),
@@ -292,7 +359,7 @@ function App() {
     if (!confirmed) return;
 
     try {
-      const res = await fetch(`/api/beds/${id}`, {
+      const res = await authFetch(`/api/beds/${id}`, {
         method: 'DELETE',
       });
 
@@ -310,7 +377,7 @@ function App() {
 
   const handleAssignBed = async (bedId, patientId, doctorId) => {
     try {
-      const res = await fetch(`/api/beds/${bedId}/assign`, {
+      const res = await authFetch(`/api/beds/${bedId}/assign`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ patientId, doctorId }),
@@ -332,6 +399,158 @@ function App() {
     } catch (err) {
       console.error(err);
       showNotification('Error changing bed allocation.', 'error');
+    }
+  };
+
+  // ----------------------------------------------------
+  // APPOINTMENT CRUD & STATUS OPERATORS
+  // ----------------------------------------------------
+  const handleAppointmentFormSubmit = async (formData) => {
+    const isEditing = !!editingAppointment;
+    const url = isEditing ? `/api/appointments/${editingAppointment._id}` : '/api/appointments';
+    const method = isEditing ? 'PUT' : 'POST';
+
+    try {
+      const res = await authFetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || 'Appointment operation failed');
+      }
+
+      const savedAppointment = await res.json();
+
+      if (isEditing) {
+        setAppointments(prev => prev.map(a => a._id === savedAppointment._id ? savedAppointment : a));
+        if (selectedAppointment && selectedAppointment._id === savedAppointment._id) {
+          setSelectedAppointment(savedAppointment);
+        }
+        showNotification('Appointment successfully updated');
+      } else {
+        setAppointments(prev => [savedAppointment, ...prev]);
+        showNotification('Appointment successfully scheduled');
+      }
+    } catch (err) {
+      console.error(err);
+      throw err;
+    }
+  };
+
+  const handleCompleteAppointment = async (id) => {
+    try {
+      const res = await authFetch(`/api/appointments/${id}/complete`, {
+        method: 'PATCH',
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || 'Failed to complete appointment');
+      }
+
+      const updated = await res.json();
+      setAppointments(prev => prev.map(a => a._id === id ? updated : a));
+      if (selectedAppointment && selectedAppointment._id === id) {
+        setSelectedAppointment(updated);
+      }
+      showNotification('Appointment marked as Completed');
+    } catch (err) {
+      console.error(err);
+      showNotification(err.message || 'Error completing appointment', 'error');
+    }
+  };
+
+  const handleCancelAppointment = async (id) => {
+    const confirmed = window.confirm('Are you sure you want to cancel this appointment?');
+    if (!confirmed) return;
+
+    try {
+      const res = await authFetch(`/api/appointments/${id}/cancel`, {
+        method: 'PATCH',
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || 'Failed to cancel appointment');
+      }
+
+      const updated = await res.json();
+      setAppointments(prev => prev.map(a => a._id === id ? updated : a));
+      if (selectedAppointment && selectedAppointment._id === id) {
+        setSelectedAppointment(updated);
+      }
+      showNotification('Appointment has been cancelled', 'warning');
+    } catch (err) {
+      console.error(err);
+      showNotification(err.message || 'Error cancelling appointment', 'error');
+    }
+  };
+
+  // ----------------------------------------------------
+  // PATIENT HISTORY CRUD OPERATORS
+  // ----------------------------------------------------
+  const handlePatientHistoryFormSubmit = async (formData) => {
+    const isEditing = !!editingPatientHistory;
+    const url = isEditing
+      ? `/api/patient-histories/${editingPatientHistory._id}`
+      : '/api/patient-histories';
+    const method = isEditing ? 'PUT' : 'POST';
+
+    try {
+      const res = await authFetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || 'Patient history operation failed');
+      }
+
+      const savedHistory = await res.json();
+
+      if (isEditing) {
+        setPatientHistories((prev) =>
+          prev.map((h) => (h._id === savedHistory._id ? savedHistory : h))
+        );
+        if (selectedPatientHistory && selectedPatientHistory._id === savedHistory._id) {
+          setSelectedPatientHistory(savedHistory);
+        }
+        showNotification('Medical record updated successfully');
+      } else {
+        setPatientHistories((prev) => [savedHistory, ...prev]);
+        showNotification('Medical record logged successfully');
+      }
+    } catch (err) {
+      console.error(err);
+      throw err;
+    }
+  };
+
+  const handleDeletePatientHistory = async (id) => {
+    const confirmed = window.confirm(
+      'Are you sure you want to permanently delete this medical record? This action cannot be undone.'
+    );
+    if (!confirmed) return;
+
+    try {
+      const res = await authFetch(`/api/patient-histories/${id}`, {
+        method: 'DELETE',
+      });
+
+      if (!res.ok) throw new Error('Deletion failed');
+
+      setPatientHistories((prev) => prev.filter((h) => h._id !== id));
+      showNotification('Medical record deleted successfully', 'warning');
+      setIsPatientHistoryDetailOpen(false);
+      setSelectedPatientHistory(null);
+    } catch (err) {
+      console.error(err);
+      showNotification('Error deleting medical record.', 'error');
     }
   };
 
@@ -366,40 +585,239 @@ function App() {
     try {
       showNotification('Seeding database profiles...', 'warning');
       
+      const createdPatients = [];
+      const createdDoctors = [];
+
       // Post patients
       for (const p of demoPatients) {
-        await fetch('/api/patients', {
+        const res = await authFetch('/api/patients', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(p),
         });
+        if (res.ok) {
+          const saved = await res.json();
+          createdPatients.push(saved);
+        }
       }
 
       // Post doctors
       for (const d of demoDoctors) {
-        await fetch('/api/doctors', {
+        const res = await authFetch('/api/doctors', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(d),
         });
+        if (res.ok) {
+          const saved = await res.json();
+          createdDoctors.push(saved);
+        }
       }
 
       // Post beds
       for (const b of demoBeds) {
-        await fetch('/api/beds', {
+        await authFetch('/api/beds', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(b),
         });
       }
 
-      showNotification('Database seeded successfully!', 'success');
+      // Post demo appointments if we created patients & doctors
+      if (createdPatients.length >= 3 && createdDoctors.length >= 2) {
+        const todayStr = new Date().toISOString().split('T')[0];
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const tomorrowStr = tomorrow.toISOString().split('T')[0];
+
+        const demoAppointments = [
+          {
+            patient: createdPatients[0]._id,
+            doctor: createdDoctors[0]._id,
+            date: todayStr,
+            time: '10:00 AM',
+            reason: 'Routine blood pressure follow-up and ECG check',
+            status: 'Scheduled',
+          },
+          {
+            patient: createdPatients[1]._id,
+            doctor: createdDoctors[1]._id,
+            date: todayStr,
+            time: '02:30 PM',
+            reason: 'Neurological evaluation for persistent headaches',
+            status: 'Scheduled',
+          },
+          {
+            patient: createdPatients[2]._id,
+            doctor: createdDoctors[2]._id,
+            date: tomorrowStr,
+            time: '11:15 AM',
+            reason: 'Asthma inhaler calibration and spirometry review',
+            status: 'Scheduled',
+          },
+          {
+            patient: createdPatients[3]._id,
+            doctor: createdDoctors[0]._id,
+            date: todayStr,
+            time: '09:00 AM',
+            reason: 'Chronic back pain physiotherapy assessment',
+            status: 'Completed',
+          },
+        ];
+
+        for (const apt of demoAppointments) {
+          await authFetch('/api/appointments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(apt),
+          });
+        }
+      }
+
+      // Post demo medical histories if we created patients
+      if (createdPatients.length >= 3) {
+        const demoHistories = [
+          {
+            patient: createdPatients[0]._id,
+            doctor: createdDoctors[0]._id,
+            recordDate: new Date(),
+            recordType: 'Consultation',
+            diagnosis: 'Essential Stage 1 Hypertension with Morning Dizziness',
+            symptoms: ['Morning headache', 'Occasional palpitations', 'Dizziness on standing'],
+            treatmentNotes:
+              'Commenced oral antihypertensive regimen. Advised low-sodium dietary restrictions and daily home blood pressure logging.',
+            vitals: {
+              bloodPressure: '142/92',
+              heartRate: 78,
+              temperature: 98.4,
+              spO2: 98,
+              respiratoryRate: 16,
+              weight: 82,
+            },
+            medications: [
+              {
+                medicineName: 'Amlodipine',
+                dosage: '5mg',
+                frequency: 'Once daily (morning)',
+                duration: '30 days',
+                instructions: 'Take with breakfast',
+              },
+              {
+                medicineName: 'Hydrochlorothiazide',
+                dosage: '12.5mg',
+                frequency: 'Once daily',
+                duration: '30 days',
+                instructions: 'Take in the morning',
+              },
+            ],
+            allergies: ['Penicillin'],
+            labResults: 'Serum Potassium: 4.1 mEq/L, eGFR: >90 mL/min, Serum Creatinine: 0.9 mg/dL',
+            status: 'Active',
+          },
+          {
+            patient: createdPatients[1]._id,
+            doctor: createdDoctors[1]._id,
+            recordDate: new Date(Date.now() - 86400000 * 3),
+            recordType: 'Diagnosis',
+            diagnosis: 'Type 2 Diabetes Mellitus with Peripheral Neuropathy Symptoms',
+            symptoms: ['Paresthesia in toes', 'Polydipsia', 'Mild blurred vision'],
+            treatmentNotes:
+              'Elevated fasting blood sugar confirmed. Prescribed Metformin and recommended endocrinology dietary consultation.',
+            vitals: {
+              bloodPressure: '128/82',
+              heartRate: 74,
+              temperature: 98.6,
+              spO2: 99,
+              respiratoryRate: 15,
+              weight: 71,
+            },
+            medications: [
+              {
+                medicineName: 'Metformin Hydrochloride',
+                dosage: '500mg',
+                frequency: 'Twice daily',
+                duration: '60 days',
+                instructions: 'Take with food',
+              },
+            ],
+            allergies: ['Sulfa drugs'],
+            labResults: 'Fasting Blood Glucose: 162 mg/dL, HbA1c: 7.4%',
+            status: 'Under Observation',
+          },
+          {
+            patient: createdPatients[2]._id,
+            doctor: createdDoctors[2]._id,
+            recordDate: new Date(Date.now() - 86400000 * 7),
+            recordType: 'Prescription',
+            diagnosis: 'Moderate Persistent Bronchial Asthma Exacerbation',
+            symptoms: ['Wheezing', 'Shortness of breath on exertion', 'Dry nocturnal cough'],
+            treatmentNotes:
+              'Demonstrated correct inhaler technique with spacer chamber. Peak flow meter recorded 380 L/min.',
+            vitals: {
+              bloodPressure: '120/78',
+              heartRate: 84,
+              temperature: 98.8,
+              spO2: 95,
+              respiratoryRate: 20,
+              weight: 65,
+            },
+            medications: [
+              {
+                medicineName: 'Budesonide / Formoterol',
+                dosage: '160/4.5 mcg',
+                frequency: '2 puffs twice daily',
+                duration: 'Ongoing',
+                instructions: 'Rinse mouth after inhalation',
+              },
+              {
+                medicineName: 'Salbutamol Inhaler',
+                dosage: '100 mcg',
+                frequency: 'PRN (As needed)',
+                duration: 'As needed',
+                instructions: 'For acute breathlessness',
+              },
+            ],
+            allergies: ['Aspirin', 'Dust mites'],
+            status: 'Active',
+          },
+        ];
+
+        for (const hist of demoHistories) {
+          await authFetch('/api/patient-histories', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(hist),
+          });
+        }
+      }
+
+      showNotification('Database seeded with patients, doctors, beds, appointments & medical history!', 'success');
       await fetchAllData();
     } catch (err) {
       console.error(err);
       showNotification('Error seeding medical test data.', 'error');
     }
   };
+
+  const scheduledCount = appointments.filter(a => a.status === 'Scheduled').length;
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
+        <div className="flex flex-col items-center space-y-3">
+          <svg className="h-10 w-10 animate-spin text-teal-600" fill="none" viewBox="0 0 24 24">
+            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+          </svg>
+          <p className="text-xs font-semibold text-slate-400">Authenticating MedFlow Session...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!currentUser) {
+    return <LoginView />;
+  }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col font-sans transition-colors duration-300">
@@ -429,7 +847,11 @@ function App() {
         patientCount={patients.length}
         doctorCount={doctors.length}
         bedCount={beds.filter(b => b.status === 'Available').length}
-        isBackendConnected={isBackendConnected}
+        appointmentCount={scheduledCount}
+        historyCount={patientHistories.length}
+        currentUser={currentUser}
+        onLogout={logout}
+        onOpenUserManagement={() => setIsUserManagementOpen(true)}
       />
 
       {/* Main Container */}
@@ -457,7 +879,7 @@ function App() {
                   onClick={handleSeedDemoData}
                   className="mt-3.5 inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-xs font-bold text-white shadow-md hover:bg-teal-700 transition-all cursor-pointer animate-pulse"
                 >
-                  Seed Roster & Wards Demo Data
+                  Seed Roster, Wards & Appointments Demo Data
                 </button>
               </div>
             )}
@@ -468,6 +890,8 @@ function App() {
                 patients={patients} 
                 doctors={doctors}
                 beds={beds}
+                appointments={appointments}
+                histories={patientHistories}
                 onAddPatientClick={() => {
                   setEditingPatient(null);
                   setIsPatientFormOpen(true);
@@ -483,6 +907,19 @@ function App() {
                   setIsBedFormOpen(true);
                 }}
                 onViewBedsClick={() => setActiveTab('beds')}
+                onAddAppointmentClick={() => {
+                  setEditingAppointment(null);
+                  setPrefillPatientId(null);
+                  setPrefillDoctorId(null);
+                  setIsAppointmentFormOpen(true);
+                }}
+                onViewAppointmentsClick={() => setActiveTab('appointments')}
+                onAddHistoryClick={() => {
+                  setEditingPatientHistory(null);
+                  setPrefillHistoryPatientId(null);
+                  setIsPatientHistoryFormOpen(true);
+                }}
+                onViewHistoriesClick={() => setActiveTab('history')}
               />
             )}
 
@@ -503,6 +940,10 @@ function App() {
                   setIsPatientFormOpen(true);
                 }}
                 onDelete={handleDeletePatient}
+                onViewHistory={(patientId) => {
+                  setSelectedHistoryPatientFilter(patientId);
+                  setActiveTab('history');
+                }}
               />
             )}
 
@@ -546,6 +987,56 @@ function App() {
                 onDelete={handleDeleteBed}
               />
             )}
+
+            {activeTab === 'appointments' && (
+              <AppointmentList
+                appointments={appointments}
+                doctors={doctors}
+                patients={patients}
+                onAddAppointmentClick={() => {
+                  setEditingAppointment(null);
+                  setPrefillPatientId(null);
+                  setPrefillDoctorId(null);
+                  setIsAppointmentFormOpen(true);
+                }}
+                onViewDetails={(apt) => {
+                  setSelectedAppointment(apt);
+                  setIsAppointmentDetailOpen(true);
+                }}
+                onEdit={(apt) => {
+                  setEditingAppointment(apt);
+                  setIsAppointmentDetailOpen(false);
+                  setIsAppointmentFormOpen(true);
+                }}
+                onComplete={handleCompleteAppointment}
+                onCancel={handleCancelAppointment}
+              />
+            )}
+
+            {activeTab === 'history' && (
+              <PatientHistoryList
+                histories={patientHistories}
+                patients={patients}
+                doctors={doctors}
+                onAddHistoryClick={(prefillId) => {
+                  setEditingPatientHistory(null);
+                  setPrefillHistoryPatientId(prefillId || null);
+                  setIsPatientHistoryFormOpen(true);
+                }}
+                onViewDetails={(h) => {
+                  setSelectedPatientHistory(h);
+                  setIsPatientHistoryDetailOpen(true);
+                }}
+                onEdit={(h) => {
+                  setEditingPatientHistory(h);
+                  setIsPatientHistoryDetailOpen(false);
+                  setIsPatientHistoryFormOpen(true);
+                }}
+                onDelete={handleDeletePatientHistory}
+                selectedPatientFilter={selectedHistoryPatientFilter}
+                onClearPatientFilter={() => setSelectedHistoryPatientFilter(null)}
+              />
+            )}
           </>
         )}
       </main>
@@ -572,12 +1063,42 @@ function App() {
           setSelectedPatient(null);
         }}
         patient={selectedPatient}
+        appointments={appointments}
+        histories={patientHistories}
         onEdit={(p) => {
           setEditingPatient(p);
           setIsPatientDetailOpen(false);
           setIsPatientFormOpen(true);
         }}
         onDelete={handleDeletePatient}
+        onBookAppointment={(patientId) => {
+          setIsPatientDetailOpen(false);
+          setEditingAppointment(null);
+          setPrefillPatientId(patientId);
+          setPrefillDoctorId(null);
+          setIsAppointmentFormOpen(true);
+        }}
+        onViewAppointment={(apt) => {
+          setIsPatientDetailOpen(false);
+          setSelectedAppointment(apt);
+          setIsAppointmentDetailOpen(true);
+        }}
+        onAddMedicalRecord={(patientId) => {
+          setIsPatientDetailOpen(false);
+          setEditingPatientHistory(null);
+          setPrefillHistoryPatientId(patientId);
+          setIsPatientHistoryFormOpen(true);
+        }}
+        onViewHistoryDetail={(h) => {
+          setIsPatientDetailOpen(false);
+          setSelectedPatientHistory(h);
+          setIsPatientHistoryDetailOpen(true);
+        }}
+        onViewFullHistory={(patientId) => {
+          setIsPatientDetailOpen(false);
+          setSelectedHistoryPatientFilter(patientId);
+          setActiveTab('history');
+        }}
       />
 
       {/* Doctor Form Modal */}
@@ -599,6 +1120,7 @@ function App() {
           setSelectedDoctor(null);
         }}
         doctor={selectedDoctor}
+        appointments={appointments}
         onEdit={(d) => {
           setEditingDoctor(d);
           setIsDoctorDetailOpen(false);
@@ -606,6 +1128,18 @@ function App() {
         }}
         onDelete={handleDeleteDoctor}
         onUpdateAvailability={handleUpdateDoctorAvailability}
+        onBookAppointment={(_, doctorId) => {
+          setIsDoctorDetailOpen(false);
+          setEditingAppointment(null);
+          setPrefillPatientId(null);
+          setPrefillDoctorId(doctorId);
+          setIsAppointmentFormOpen(true);
+        }}
+        onViewAppointment={(apt) => {
+          setIsDoctorDetailOpen(false);
+          setSelectedAppointment(apt);
+          setIsAppointmentDetailOpen(true);
+        }}
       />
 
       {/* Bed Form Modal */}
@@ -636,6 +1170,77 @@ function App() {
         }}
         onDelete={handleDeleteBed}
         onAssign={handleAssignBed}
+      />
+
+      {/* Appointment Form Modal */}
+      <AppointmentForm
+        isOpen={isAppointmentFormOpen}
+        onClose={() => {
+          setIsAppointmentFormOpen(false);
+          setEditingAppointment(null);
+          setPrefillPatientId(null);
+          setPrefillDoctorId(null);
+        }}
+        onSubmit={handleAppointmentFormSubmit}
+        appointment={editingAppointment}
+        patients={patients}
+        doctors={doctors}
+        prefillPatientId={prefillPatientId}
+        prefillDoctorId={prefillDoctorId}
+      />
+
+      {/* Appointment Detail Modal */}
+      <AppointmentDetailModal
+        isOpen={isAppointmentDetailOpen}
+        onClose={() => {
+          setIsAppointmentDetailOpen(false);
+          setSelectedAppointment(null);
+        }}
+        appointment={selectedAppointment}
+        onEdit={(apt) => {
+          setEditingAppointment(apt);
+          setIsAppointmentDetailOpen(false);
+          setIsAppointmentFormOpen(true);
+        }}
+        onComplete={handleCompleteAppointment}
+        onCancel={handleCancelAppointment}
+      />
+
+      {/* Patient History Form Modal */}
+      <PatientHistoryForm
+        isOpen={isPatientHistoryFormOpen}
+        onClose={() => {
+          setIsPatientHistoryFormOpen(false);
+          setEditingPatientHistory(null);
+          setPrefillHistoryPatientId(null);
+        }}
+        onSubmit={handlePatientHistoryFormSubmit}
+        history={editingPatientHistory}
+        patients={patients}
+        doctors={doctors}
+        prefillPatientId={prefillHistoryPatientId}
+      />
+
+      {/* Patient History Detail Modal */}
+      <PatientHistoryDetailModal
+        isOpen={isPatientHistoryDetailOpen}
+        onClose={() => {
+          setIsPatientHistoryDetailOpen(false);
+          setSelectedPatientHistory(null);
+        }}
+        history={selectedPatientHistory}
+        onEdit={(h) => {
+          setEditingPatientHistory(h);
+          setIsPatientHistoryDetailOpen(false);
+          setIsPatientHistoryFormOpen(true);
+        }}
+        onDelete={handleDeletePatientHistory}
+      />
+
+      {/* Staff User Management Modal (Admin Only) */}
+      <UserManagementModal
+        isOpen={isUserManagementOpen}
+        onClose={() => setIsUserManagementOpen(false)}
       />
 
       {/* Hospital Footer */}

@@ -218,11 +218,11 @@ export default function BedDetailModal({ isOpen, onClose, bed, patients, doctors
                   required
                   value={selectedPatientId}
                   onChange={(e) => setSelectedPatientId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-sm text-slate-900 outline-none focus:border-teal-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                 >
-                  <option value="">-- Choose Patient --</option>
+                  <option value="" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">-- Choose Patient --</option>
                   {patients.map(p => (
-                    <option key={p._id} value={p._id}>{p.name} ({p.disease})</option>
+                    <option key={p._id} value={p._id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">{p.name} ({p.disease})</option>
                   ))}
                 </select>
               </div>
@@ -235,11 +235,11 @@ export default function BedDetailModal({ isOpen, onClose, bed, patients, doctors
                 <select
                   value={selectedDoctorId}
                   onChange={(e) => setSelectedDoctorId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-sm outline-none focus:border-teal-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-sm text-slate-900 outline-none focus:border-teal-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
                 >
-                  <option value="">-- Choose Doctor (Optional) --</option>
+                  <option value="" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">-- Choose Doctor (Optional) --</option>
                   {doctors.map(d => (
-                    <option key={d._id} value={d._id}>
+                    <option key={d._id} value={d._id} className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">
                       {d.name} • {d.specialization} ({d.availability})
                     </option>
                   ))}

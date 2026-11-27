@@ -1,7 +1,37 @@
 import React from 'react';
+import { useAuth } from '../context/AuthContext';
 
-export default function PatientDetailModal({ isOpen, onClose, patient, onEdit, onDelete }) {
+export default function PatientDetailModal({
+  isOpen,
+  onClose,
+  patient,
+  appointments = [],
+  histories = [],
+  onEdit,
+  onDelete,
+  onBookAppointment,
+  onViewAppointment,
+  onAddMedicalRecord,
+  onViewHistoryDetail,
+  onViewFullHistory,
+}) {
+  const { isAdmin, isDoctor } = useAuth();
   if (!isOpen || !patient) return null;
+
+  const patientAppointments = appointments.filter(
+    (a) => (a.patient?._id || a.patient) === patient._id
+  );
+
+  const patientHistories = histories.filter(
+    (h) => (h.patient?._id || h.patient) === patient._id
+  );
+
+  // Extract all allergies recorded in history
+  const allPatientAllergies = Array.from(
+    new Set(
+      patientHistories.flatMap((h) => (Array.isArray(h.allergies) ? h.allergies : []))
+    )
+  );
 
   const formatDate = (dateString) => {
     if (!dateString) return 'N/A';
@@ -115,6 +145,140 @@ export default function PatientDetailModal({ isOpen, onClose, patient, onEdit, o
             </p>
           </div>
 
+          {/* Allergies Alert (if recorded) */}
+          {allPatientAllergies.length > 0 && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-3.5 dark:border-rose-900/40 dark:bg-rose-950/20">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-rose-800 dark:text-rose-300 flex items-center gap-1.5 mb-1.5">
+                <span>⚠️</span> Known Allergies Alert
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {allPatientAllergies.map((allergy, i) => (
+                  <span
+                    key={i}
+                    className="rounded-md bg-white px-2 py-0.5 text-xs font-bold text-rose-700 shadow-2xs dark:bg-rose-900/50 dark:text-rose-200"
+                  >
+                    {allergy}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Medical History Section */}
+          <div className="rounded-xl border border-teal-100 bg-teal-50/30 p-4 dark:border-teal-900/40 dark:bg-teal-950/10">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-teal-800 dark:text-teal-400 flex items-center gap-1">
+                📜 Medical History & Clinical Records ({patientHistories.length})
+              </span>
+              <div className="flex items-center gap-2">
+                {onAddMedicalRecord && (isAdmin || isDoctor) && (
+                  <button
+                    type="button"
+                    onClick={() => onAddMedicalRecord(patient._id)}
+                    className="text-[11px] font-bold text-teal-700 hover:text-teal-800 dark:text-teal-400 hover:underline cursor-pointer"
+                  >
+                    + Log Record
+                  </button>
+                )}
+                {patientHistories.length > 0 && onViewFullHistory && (
+                  <button
+                    type="button"
+                    onClick={() => onViewFullHistory(patient._id)}
+                    className="text-[11px] font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 hover:underline cursor-pointer"
+                  >
+                    Full Timeline →
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {patientHistories.length > 0 ? (
+              <div className="space-y-2 mt-2">
+                {patientHistories.slice(0, 3).map((h) => (
+                  <div
+                    key={h._id}
+                    onClick={() => onViewHistoryDetail && onViewHistoryDetail(h)}
+                    className="flex items-center justify-between rounded-lg bg-white p-2.5 text-xs shadow-xs hover:bg-slate-50 transition-all dark:bg-slate-800 dark:hover:bg-slate-700/60 cursor-pointer"
+                  >
+                    <div>
+                      <div className="font-semibold text-slate-800 dark:text-slate-200">
+                        {h.diagnosis}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {new Date(h.recordDate).toLocaleDateString()} • {h.recordType}
+                        {h.doctor?.name && ` • Dr. ${h.doctor.name.replace(/^Dr\.\s*/i, '')}`}
+                      </div>
+                    </div>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        h.status === 'Active'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : h.status === 'Chronic'
+                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                          : 'bg-teal-100 text-teal-800 dark:bg-teal-950/60 dark:text-teal-300'
+                      }`}
+                    >
+                      {h.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 italic">No clinical history records logged yet.</p>
+            )}
+          </div>
+
+          {/* Appointments History Section */}
+          <div className="rounded-xl border border-cyan-100 bg-cyan-50/30 p-4 dark:border-cyan-900/40 dark:bg-cyan-950/10">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-800 dark:text-cyan-400 flex items-center gap-1">
+                📅 Clinical Appointments ({patientAppointments.length})
+              </span>
+              {onBookAppointment && (
+                <button
+                  type="button"
+                  onClick={() => onBookAppointment(patient._id)}
+                  className="text-[11px] font-bold text-teal-700 hover:text-teal-800 dark:text-teal-400 hover:underline cursor-pointer"
+                >
+                  + Book Appointment
+                </button>
+              )}
+            </div>
+            {patientAppointments.length > 0 ? (
+              <div className="space-y-2 mt-2">
+                {patientAppointments.slice(0, 3).map((apt) => (
+                  <div
+                    key={apt._id}
+                    onClick={() => onViewAppointment && onViewAppointment(apt)}
+                    className="flex items-center justify-between rounded-lg bg-white p-2.5 text-xs shadow-xs hover:bg-slate-50 transition-all dark:bg-slate-800 dark:hover:bg-slate-700/60 cursor-pointer"
+                  >
+                    <div>
+                      <div className="font-semibold text-slate-800 dark:text-slate-200">
+                        {apt.doctor?.name ? (apt.doctor.name.startsWith('Dr.') ? apt.doctor.name : `Dr. ${apt.doctor.name}`) : 'Doctor'} • {apt.doctor?.specialization}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        {new Date(apt.date).toLocaleDateString()} at {apt.time}
+                      </div>
+                    </div>
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        apt.status === 'Completed'
+                          ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : apt.status === 'Cancelled'
+                          ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'
+                          : 'bg-cyan-100 text-cyan-800 dark:bg-cyan-950/60 dark:text-cyan-300'
+                      }`}
+                    >
+                      {apt.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-400 italic">No appointments on file for this patient.</p>
+            )}
+          </div>
+
           {/* Activity Log / Metadata */}
           <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500 dark:bg-slate-900/50 dark:text-slate-400 space-y-1">
             <div className="flex justify-between">
@@ -132,15 +296,19 @@ export default function PatientDetailModal({ isOpen, onClose, patient, onEdit, o
 
         {/* Modal Actions */}
         <div className="flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800 mt-6">
-          <button
-            onClick={() => onDelete(patient._id)}
-            className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/20 px-3.5 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-all dark:border-rose-950/40 dark:bg-rose-950/10 cursor-pointer"
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4.5 w-4.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
-            </svg>
-            Delete Record
-          </button>
+          <div>
+            {isAdmin && (
+              <button
+                onClick={() => onDelete(patient._id)}
+                className="flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50/20 px-3.5 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50 hover:text-rose-700 transition-all dark:border-rose-950/40 dark:bg-rose-950/10 cursor-pointer"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="2" stroke="currentColor" className="h-4.5 w-4.5">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m14.74 9-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 0 1-2.244 2.077H8.084a2.25 2.25 0 0 1-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 0 0-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 0 1 3.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 0 0-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 0 0-7.5 0" />
+                </svg>
+                Delete Record
+              </button>
+            )}
+          </div>
           
           <div className="flex gap-2">
             <button

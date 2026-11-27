@@ -1,19 +1,44 @@
 import React from 'react';
+import { useAuth } from '../context/AuthContext';
 
 export default function StatsDashboard({ 
   patients = [], 
   doctors = [], 
   beds = [], 
+  appointments = [],
+  histories = [],
   onAddPatientClick, 
   onViewPatientsClick,
   onAddDoctorClick,
   onViewDoctorsClick,
   onAddBedClick,
-  onViewBedsClick
+  onViewBedsClick,
+  onAddAppointmentClick,
+  onViewAppointmentsClick,
+  onAddHistoryClick,
+  onViewHistoriesClick,
 }) {
+  const { isAdmin, isDoctor } = useAuth();
   const totalPatients = patients.length;
   const totalDoctors = doctors.length;
   const totalBeds = beds.length;
+  const totalAppointments = appointments.length;
+  const totalHistories = histories.length;
+
+  // Helpers for appointment calculation
+  const isTodayDate = (dateString) => {
+    if (!dateString) return false;
+    const d = new Date(dateString);
+    const today = new Date();
+    return (
+      d.getDate() === today.getDate() &&
+      d.getMonth() === today.getMonth() &&
+      d.getFullYear() === today.getFullYear()
+    );
+  };
+
+  const todayAppointments = appointments.filter((a) => isTodayDate(a.date));
+  const scheduledAppointments = appointments.filter((a) => a.status === 'Scheduled');
   
   // Calculate patient gender stats
   const maleCount = patients.filter(p => p.gender === 'Male').length;
@@ -45,47 +70,58 @@ export default function StatsDashboard({
   const maintenanceBeds = beds.filter(b => b.status === 'Maintenance').length;
   const occupancyRate = totalBeds ? Math.round((occupiedBeds / totalBeds) * 100) : 0;
 
-  // Ward distribution
-  const wardMap = {};
-  beds.forEach(b => {
-    if (b.ward) {
-      wardMap[b.ward] = (wardMap[b.ward] || 0) + 1;
-    }
-  });
-
   // Get recent admissions
   const recentPatients = [...patients]
     .sort((a, b) => new Date(b.createdAt || b.updatedAt || Date.now()) - new Date(a.createdAt || a.updatedAt || Date.now()))
     .slice(0, 4);
+
 
   return (
     <div className="space-y-8 animate-fade-in">
       {/* Hero Welcome banner */}
       <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-teal-700 via-cyan-800 to-indigo-800 p-6 text-white shadow-xl sm:p-8">
         <div className="relative z-10 max-w-2xl">
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">MedFlow Clinician & Ward Dashboard</h2>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">MedFlow Unified Hospital Command</h2>
           <p className="mt-2 text-teal-100 text-sm sm:text-base">
-            Unified operations center. Track active patient caseloads, check on-duty physician availability, and allocate clinical ward beds in real-time.
+            Unified operations center. Track active patient caseloads, schedule specialist visits, check on-duty physician availability, and allocate clinical ward beds in real-time.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
             <button
-              onClick={onAddPatientClick}
+              onClick={onAddAppointmentClick}
               className="flex items-center gap-1.5 rounded-lg bg-white px-4 py-2 text-xs font-bold text-teal-800 shadow-md transition-all hover:bg-teal-50 cursor-pointer"
+            >
+              📅 Book Appointment
+            </button>
+            <button
+              onClick={onAddPatientClick}
+              className="flex items-center gap-1.5 rounded-lg bg-teal-500/80 border border-teal-400/30 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-teal-600 cursor-pointer"
             >
               ➕ Register Patient
             </button>
-            <button
-              onClick={onAddDoctorClick}
-              className="flex items-center gap-1.5 rounded-lg bg-indigo-500/80 border border-indigo-400/30 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-indigo-600 cursor-pointer"
-            >
-              ➕ Add Doctor
-            </button>
-            <button
-              onClick={onAddBedClick}
-              className="flex items-center gap-1.5 rounded-lg bg-emerald-600/80 border border-emerald-400/30 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-emerald-700 cursor-pointer"
-            >
-              ➕ Add Ward Bed
-            </button>
+            {isAdmin && (
+              <>
+                <button
+                  onClick={onAddDoctorClick}
+                  className="flex items-center gap-1.5 rounded-lg bg-indigo-500/80 border border-indigo-400/30 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-indigo-600 cursor-pointer"
+                >
+                  ➕ Add Doctor
+                </button>
+                <button
+                  onClick={onAddBedClick}
+                  className="flex items-center gap-1.5 rounded-lg bg-emerald-600/80 border border-emerald-400/30 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-emerald-700 cursor-pointer"
+                >
+                  ➕ Add Ward Bed
+                </button>
+              </>
+            )}
+            {(isAdmin || isDoctor) && (
+              <button
+                onClick={onAddHistoryClick}
+                className="flex items-center gap-1.5 rounded-lg bg-teal-500/80 border border-teal-400/30 px-4 py-2 text-xs font-bold text-white transition-all hover:bg-teal-600 cursor-pointer"
+              >
+                📜 Log Medical Record
+              </button>
+            )}
           </div>
         </div>
         
@@ -99,55 +135,93 @@ export default function StatsDashboard({
       </div>
 
       {/* Main stats counters grid */}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-5">
         {/* Total Patients Card */}
         <div 
           onClick={onViewPatientsClick}
-          className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm transition-all hover:shadow-md hover:border-teal-200 dark:border-slate-800 dark:bg-slate-900 cursor-pointer text-left"
+          className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:shadow-md hover:border-teal-200 dark:border-slate-800 dark:bg-slate-900 cursor-pointer text-left"
         >
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">Patients Registered</span>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-teal-600 dark:bg-teal-950/40 dark:text-teal-400">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Patients Registered</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-600 dark:bg-teal-950/40 dark:text-teal-400">
               👤
             </div>
           </div>
-          <div className="mt-4">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white">{totalPatients}</span>
-            <p className="mt-1 text-xs text-slate-400">Active medical profiles logged</p>
+          <div className="mt-3">
+            <span className="text-2xl font-bold text-slate-900 dark:text-white">{totalPatients}</span>
+            <p className="mt-1 text-[11px] text-slate-400">Active medical profiles</p>
           </div>
         </div>
 
         {/* Total Doctors Card */}
         <div 
           onClick={onViewDoctorsClick}
-          className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm transition-all hover:shadow-md hover:border-indigo-200 dark:border-slate-800 dark:bg-slate-900 cursor-pointer text-left"
+          className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:shadow-md hover:border-indigo-200 dark:border-slate-800 dark:bg-slate-900 cursor-pointer text-left"
         >
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">Active Clinical Staff</span>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Clinical Staff</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
               🩺
             </div>
           </div>
-          <div className="mt-4">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white">{totalDoctors}</span>
-            <p className="mt-1 text-xs text-slate-400">{availableDoctors} doctors currently Available</p>
+          <div className="mt-3">
+            <span className="text-2xl font-bold text-slate-900 dark:text-white">{totalDoctors}</span>
+            <p className="mt-1 text-[11px] text-slate-400">{availableDoctors} doctors available</p>
           </div>
         </div>
 
         {/* Bed occupancy Card */}
         <div 
           onClick={onViewBedsClick}
-          className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm transition-all hover:shadow-md hover:border-emerald-200 dark:border-slate-800 dark:bg-slate-900 cursor-pointer text-left"
+          className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:shadow-md hover:border-emerald-200 dark:border-slate-800 dark:bg-slate-900 cursor-pointer text-left"
         >
           <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">Bed Occupancy Rate</span>
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Bed Occupancy</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
               🛏️
             </div>
           </div>
-          <div className="mt-4">
-            <span className="text-3xl font-bold text-slate-900 dark:text-white">{occupancyRate}%</span>
-            <p className="mt-1 text-xs text-slate-400">{vacantBeds} of {totalBeds} total beds vacant</p>
+          <div className="mt-3">
+            <span className="text-2xl font-bold text-slate-900 dark:text-white">{occupancyRate}%</span>
+            <p className="mt-1 text-[11px] text-slate-400">{vacantBeds} of {totalBeds} beds vacant</p>
+          </div>
+        </div>
+
+        {/* Appointments Card */}
+        <div 
+          onClick={onViewAppointmentsClick}
+          className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:shadow-md hover:border-cyan-200 dark:border-slate-800 dark:bg-slate-900 cursor-pointer text-left"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Appointments</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-cyan-50 text-cyan-600 dark:bg-cyan-950/40 dark:text-cyan-400">
+              📅
+            </div>
+          </div>
+          <div className="mt-3">
+            <span className="text-2xl font-bold text-slate-900 dark:text-white">{totalAppointments}</span>
+            <p className="mt-1 text-[11px] text-cyan-600 dark:text-cyan-400 font-semibold">
+              {todayAppointments.length} today ({scheduledAppointments.length} scheduled)
+            </p>
+          </div>
+        </div>
+
+        {/* Medical History Card */}
+        <div 
+          onClick={onViewHistoriesClick}
+          className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm transition-all hover:shadow-md hover:border-teal-200 dark:border-slate-800 dark:bg-slate-900 cursor-pointer text-left"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Medical History</span>
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-600 dark:bg-teal-950/40 dark:text-teal-400">
+              📜
+            </div>
+          </div>
+          <div className="mt-3">
+            <span className="text-2xl font-bold text-slate-900 dark:text-white">{totalHistories}</span>
+            <p className="mt-1 text-[11px] text-teal-600 dark:text-teal-400 font-semibold">
+              {histories.filter(h => h.status === 'Active').length} active cases
+            </p>
           </div>
         </div>
       </div>
@@ -239,42 +313,79 @@ export default function StatsDashboard({
         </div>
       </div>
 
-      {/* Admissions Log & Disease Statistics */}
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Recent Admissions */}
-        <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 text-left">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4">Recent Registrations</h3>
+      {/* Row 3: Today's Appointments, Top Cases & Recent Admissions */}
+      <div className="grid gap-6 md:grid-cols-3">
+        {/* Today's Appointments Queue */}
+        <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 text-left">
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-1.5">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Today's Appointments</h3>
+              <span className="rounded-full bg-amber-100 px-2 py-0.2 text-[10px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                {todayAppointments.length}
+              </span>
+            </div>
+            <button
+              onClick={onViewAppointmentsClick}
+              className="text-xs font-semibold text-teal-600 hover:text-teal-700 dark:text-teal-400 cursor-pointer"
+            >
+              View →
+            </button>
+          </div>
+
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {recentPatients.length > 0 ? (
-              recentPatients.map(p => (
-                <div key={p._id} className="flex items-center justify-between py-3 text-sm">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-teal-600 dark:bg-teal-950/30 dark:text-teal-400 font-semibold text-xs">
-                      {p.name ? p.name.charAt(0).toUpperCase() : 'P'}
-                    </div>
+            {todayAppointments.length > 0 ? (
+              todayAppointments.slice(0, 4).map((apt) => (
+                <div key={apt._id} className="flex items-center justify-between py-2.5 text-xs">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded bg-teal-50 px-2 py-0.5 text-teal-700 dark:bg-teal-950/30 dark:text-teal-400 font-bold font-mono">
+                      {apt.time}
+                    </span>
                     <div>
-                      <h4 className="font-semibold text-slate-800 dark:text-slate-200">{p.name}</h4>
-                      <p className="text-xs text-slate-400">{p.disease} • {p.gender}, {p.age} y/o</p>
+                      <h4 className="font-semibold text-slate-800 dark:text-slate-200">
+                        {apt.patient?.name || 'Patient'}
+                      </h4>
+                      <p className="text-[11px] text-slate-400">
+                        {apt.doctor?.name ? (apt.doctor.name.startsWith('Dr.') ? apt.doctor.name : `Dr. ${apt.doctor.name}`) : 'Doctor'}
+                      </p>
                     </div>
                   </div>
-                  <span className="text-xs text-slate-400 font-mono">
-                    {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'Just now'}
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[9px] font-bold ${
+                      apt.status === 'Completed'
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        : apt.status === 'Cancelled'
+                        ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300'
+                        : 'bg-cyan-50 text-cyan-700 dark:bg-cyan-950/40 dark:text-cyan-300'
+                    }`}
+                  >
+                    {apt.status}
                   </span>
                 </div>
               ))
             ) : (
-              <p className="text-sm text-slate-400 py-8 text-center">No patients registered yet</p>
+              <div className="py-6 text-center">
+                <p className="text-xs text-slate-400">No appointments today</p>
+                <button
+                  onClick={onAddAppointmentClick}
+                  className="mt-1.5 text-xs font-bold text-teal-600 hover:underline cursor-pointer"
+                >
+                  + Schedule appointment
+                </button>
+              </div>
             )}
           </div>
         </div>
 
-        {/* Common Cases */}
-        <div className="rounded-xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 text-left">
-          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4">Top Medical Cases</h3>
+        {/* Top Medical Cases */}
+        <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 text-left">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Top Medical Cases</h3>
+            <span className="text-xs text-slate-400">Common Diagnoses</span>
+          </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
             {sortedDiseases.length > 0 ? (
               sortedDiseases.map(([disease, count]) => (
-                <div key={disease} className="flex items-center justify-between py-3.5 text-sm">
+                <div key={disease} className="flex items-center justify-between py-2.5 text-xs">
                   <span className="font-semibold text-slate-700 dark:text-slate-300">{disease}</span>
                   <span className="rounded bg-cyan-50 px-2 py-0.5 text-xs font-bold text-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-400">
                     {count} {count === 1 ? 'case' : 'cases'}
@@ -282,7 +393,42 @@ export default function StatsDashboard({
                 </div>
               ))
             ) : (
-              <p className="text-sm text-slate-400 py-8 text-center">No disease records available</p>
+              <p className="text-xs text-slate-400 py-6 text-center">No disease records logged</p>
+            )}
+          </div>
+        </div>
+
+        {/* Recent Admissions */}
+        <div className="rounded-xl border border-slate-100 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900 text-left">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">Recent Registrations</h3>
+            <button
+              onClick={onViewPatientsClick}
+              className="text-xs font-semibold text-teal-600 hover:text-teal-700 dark:text-teal-400 cursor-pointer"
+            >
+              All →
+            </button>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {recentPatients.length > 0 ? (
+              recentPatients.map(p => (
+                <div key={p._id} className="flex items-center justify-between py-2 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-7 w-7 items-center justify-center rounded bg-teal-50 text-teal-600 dark:bg-teal-950/30 dark:text-teal-400 font-bold text-[10px]">
+                      {p.name ? p.name.charAt(0).toUpperCase() : 'P'}
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-slate-800 dark:text-slate-200">{p.name}</h4>
+                      <p className="text-[11px] text-slate-400">{p.disease}</p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {p.createdAt ? new Date(p.createdAt).toLocaleDateString() : 'Recent'}
+                  </span>
+                </div>
+              ))
+            ) : (
+              <p className="text-xs text-slate-400 py-6 text-center">No patients registered yet</p>
             )}
           </div>
         </div>

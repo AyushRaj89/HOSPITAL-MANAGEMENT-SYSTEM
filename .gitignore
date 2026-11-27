@@ -1,0 +1,143 @@
+# =============================================
+# HMS - Hospital Management System .gitignore
+# =============================================
+
+# ---------------------------
+# Dependencies
+# ---------------------------
+node_modules/
+**/node_modules/
+
+# ---------------------------
+# Environment Variables (SENSITIVE - NEVER commit)
+# ---------------------------
+.env
+.env.local
+.env.development
+.env.development.local
+.env.test
+.env.test.local
+.env.production
+.env.production.local
+**/.env
+**/.env.*
+!**/.env.example
+
+# ---------------------------
+# Build Output
+# ---------------------------
+dist/
+build/
+out/
+FRONTEND/dist/
+FRONTEND/build/
+BACKEND/dist/
+
+# ---------------------------
+# Logs
+# ---------------------------
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ---------------------------
+# Runtime / Process
+# ---------------------------
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# ---------------------------
+# Test Coverage
+# ---------------------------
+coverage/
+*.lcov
+.nyc_output/
+lib-cov/
+
+# ---------------------------
+# Cache & Temp
+# ---------------------------
+.npm
+.eslintcache
+.stylelintcache
+.cache/
+.parcel-cache/
+.vite/
+**/.vite/
+*.tsbuildinfo
+
+# ---------------------------
+# Package manager lock files (keep only one)
+# Uncomment the ones you are NOT using
+# ---------------------------
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# ---------------------------
+# OS Generated Files
+# ---------------------------
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+desktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# Linux
+*~
+
+# ---------------------------
+# Editor & IDE
+# ---------------------------
+# VS Code
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+
+# JetBrains (WebStorm, IntelliJ)
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Vim / Neovim
+*.swp
+*.swo
+*.un~
+Session.vim
+
+# Sublime Text
+*.sublime-workspace
+*.sublime-project
+
+# ---------------------------
+# Optional / Misc
+# ---------------------------
+*.zip
+*.tar.gz
+*.rar

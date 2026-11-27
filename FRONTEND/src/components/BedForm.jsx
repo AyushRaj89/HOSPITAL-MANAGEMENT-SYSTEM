@@ -139,12 +139,12 @@ export default function BedForm({ isOpen, onClose, onSubmit, bed }) {
                 name="type"
                 value={formData.type}
                 onChange={handleChange}
-                className="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
+                className="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white"
               >
-                <option value="General">General</option>
-                <option value="ICU">ICU</option>
-                <option value="Deluxe">Deluxe</option>
-                <option value="Emergency">Emergency</option>
+                <option value="General" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">General</option>
+                <option value="ICU" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">ICU</option>
+                <option value="Deluxe" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Deluxe</option>
+                <option value="Emergency" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Emergency</option>
               </select>
             </div>
 
@@ -181,11 +181,11 @@ export default function BedForm({ isOpen, onClose, onSubmit, bed }) {
               value={formData.status}
               onChange={handleChange}
               disabled={bed && bed.status === 'Occupied'} // Cannot manually change status to Occupied/Available here if it's Occupied - should discharge or assign in detail modal
-              className="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white disabled:opacity-60"
+              className="w-full rounded-lg border border-slate-200 px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 dark:border-slate-800 dark:bg-slate-950 dark:text-white disabled:opacity-60"
             >
-              <option value="Available">Available</option>
-              <option value="Maintenance">Maintenance</option>
-              {bed && bed.status === 'Occupied' && <option value="Occupied">Occupied</option>}
+              <option value="Available" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Available</option>
+              <option value="Maintenance" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Maintenance</option>
+              {bed && bed.status === 'Occupied' && <option value="Occupied" className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100">Occupied</option>}
             </select>
             {bed && bed.status === 'Occupied' && (
               <p className="mt-1 text-[10px] text-slate-400">Bed is currently assigned. Discharge the patient first to change standard parameters.</p>
